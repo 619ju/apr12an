@@ -2,7 +2,7 @@
 
 Lanceur de tables aléatoires pour le jeu de rôle **Après 12 années** (Studio Deadcrows), adaptation française de *Twelve Years* (Max Moon Games).
 
-Ouvre simplement `apres-12-annees-aide-de-jeu.html` dans un navigateur — aucun serveur, aucune dépendance.
+Ouvre simplement `index.html` dans un navigateur — aucun serveur, aucune dépendance.
 
 ## Fonctionnalités
 

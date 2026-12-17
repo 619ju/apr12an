@@ -113,6 +113,17 @@
   }
   .infobox h3 { margin: 0 0 8px; color: var(--accent); font-size: 15px; }
   .infobox ul { margin: 0; padding-left: 18px; }
+  .band-card { grid-column: 1 / -1; }
+  .band-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .band-head .roll { flex: 0 0 auto; }
+  .gold { font-size: 14px; }
+  .gold b { color: var(--accent); }
+  .band-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px; margin-top: 10px; }
+  .member { background: var(--panel2); border: 1px solid var(--border); border-radius: 4px; padding: 10px 12px; font-size: 13px; }
+  .member h4 { margin: 0 0 6px; font-size: 14px; color: var(--accent); display: flex; align-items: center; }
+  .member .reroll { margin-left: auto; background: none; border: none; color: var(--muted); cursor: pointer; padding: 0 4px; font-size: 14px; }
+  .member .reroll:hover { color: var(--accent); }
+  .member .stat { color: var(--muted); font-size: 12px; margin-top: 4px; }
   .logpanel {
     background: var(--panel);
     border: 1px solid var(--border);
@@ -467,6 +478,104 @@ function saveYear() {
   try { store.setItem(YEAR_KEY, String(year)); } catch (e) {}
 }
 
+const BAND_KEY = "apres12_band_v1";
+let band = loadBand();
+
+function loadBand() {
+  if (store) {
+    try {
+      const raw = store.getItem(BAND_KEY);
+      if (raw) {
+        const p = JSON.parse(raw);
+        if (p && Array.isArray(p.members) && p.members.length === 4 && typeof p.gold === "string") return p;
+      }
+    } catch (e) {}
+  }
+  return null;
+}
+function saveBand() {
+  if (!store) return;
+  try { store.setItem(BAND_KEY, JSON.stringify(band)); } catch (e) {}
+}
+
+function pickRaw(name) {
+  const entries = tables[name];
+  if (!entries || !entries.length) return "—";
+  return entries[die(entries.length) - 1];
+}
+
+function rollBandMember(i) {
+  band.members[i] = {
+    arch: pickRaw("Archétype (d4)"),
+    weap: pickRaw("Arme (d6)")
+  };
+}
+
+function rollBand() {
+  band = { members: [], gold: "" };
+  for (let i = 0; i < 4; i++) rollBandMember(i);
+  band.gold = pickRaw("Or de départ (d4)");
+  saveBand();
+  render();
+  addLog("Création de la bande", {
+    dice: "4 × (d4 archétype + d6 arme) + d4 or",
+    text: band.members.map((m, i) => (i + 1) + ". " + m.arch.split(" — ")[0] + " · " + m.weap.split(" — ")[0]).join("  |  ") + "  —  " + band.gold,
+    subs: []
+  });
+}
+
+function bandSection() {
+  const s = document.createElement("div");
+  s.className = "section";
+  const h = document.createElement("h2");
+  h.textContent = "La bande";
+  s.appendChild(h);
+  const card = document.createElement("div");
+  card.className = "card band-card";
+  const head = document.createElement("div");
+  head.className = "band-head";
+  const btn = document.createElement("button");
+  btn.className = "roll";
+  btn.textContent = band ? "↻ Recréer la bande (4 aventuriers + or)" : "🎲 Créer la bande (4 aventuriers + or)";
+  btn.addEventListener("click", rollBand);
+  head.appendChild(btn);
+  if (band) {
+    const g = document.createElement("span");
+    g.className = "gold";
+    g.innerHTML = "Or de départ : <b>" + band.gold + "</b>";
+    head.appendChild(g);
+  }
+  card.appendChild(head);
+  if (band) {
+    const grid = document.createElement("div");
+    grid.className = "band-grid";
+    band.members.forEach((m, i) => {
+      const d = document.createElement("div");
+      d.className = "member";
+      const h4 = document.createElement("h4");
+      h4.textContent = "Aventurier " + (i + 1);
+      const rr = document.createElement("button");
+      rr.className = "reroll";
+      rr.textContent = "↻";
+      rr.title = "Relancer ce membre";
+      rr.addEventListener("click", () => { rollBandMember(i); saveBand(); render(); });
+      h4.appendChild(rr);
+      d.appendChild(h4);
+      const a = document.createElement("div");
+      a.textContent = m.arch;
+      const w = document.createElement("div");
+      w.className = "stat";
+      w.textContent = m.weap;
+      d.appendChild(a);
+      d.appendChild(w);
+      grid.appendChild(d);
+    });
+    card.appendChild(grid);
+  }
+  s.appendChild(card);
+  return s;
+}
+
 function die(n) { return 1 + Math.floor(Math.random() * n); }
 
 function rollDiceSubstitutions(text) {
@@ -558,6 +667,7 @@ function showResult(el, res) {
 function render() {
   const root = document.getElementById("tables");
   root.innerHTML = "";
+  root.appendChild(bandSection());
   for (const sec of SECTIONS) {
     const s = document.createElement("div");
     s.className = "section";

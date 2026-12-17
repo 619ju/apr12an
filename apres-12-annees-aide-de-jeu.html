@@ -423,25 +423,49 @@ const SUNKEN_CASTLE = [
 const STORAGE_KEY = "apres12_official_tables_v1";
 const YEAR_KEY = "apres12_year_v1";
 
+const store = (() => {
+  try {
+    const s = window.localStorage;
+    s.setItem("__apres12_test", "1");
+    s.removeItem("__apres12_test");
+    return s;
+  } catch (e) {
+    return null;
+  }
+})();
+
 let tables = load();
 let year = loadYear();
 
 function load() {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      if (parsed && typeof parsed === "object" && Object.keys(parsed).length) return parsed;
-    }
-  } catch (e) {}
+  if (store) {
+    try {
+      const raw = store.getItem(STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === "object" && Object.keys(parsed).length) return parsed;
+      }
+    } catch (e) {}
+  }
   return JSON.parse(JSON.stringify(DEFAULT_TABLES));
 }
-function save() { localStorage.setItem(STORAGE_KEY, JSON.stringify(tables)); }
-function loadYear() {
-  const y = parseInt(localStorage.getItem(YEAR_KEY), 10);
-  return Number.isFinite(y) && y >= 1 && y <= 12 ? y : 1;
+function save() {
+  if (!store) return;
+  try { store.setItem(STORAGE_KEY, JSON.stringify(tables)); } catch (e) {}
 }
-function saveYear() { localStorage.setItem(YEAR_KEY, String(year)); }
+function loadYear() {
+  if (store) {
+    try {
+      const y = parseInt(store.getItem(YEAR_KEY), 10);
+      if (Number.isFinite(y) && y >= 1 && y <= 12) return y;
+    } catch (e) {}
+  }
+  return 1;
+}
+function saveYear() {
+  if (!store) return;
+  try { store.setItem(YEAR_KEY, String(year)); } catch (e) {}
+}
 
 function die(n) { return 1 + Math.floor(Math.random() * n); }
 
@@ -655,11 +679,28 @@ document.getElementById("copyLog").addEventListener("click", () => {
       e.querySelector(".r").textContent + "\n" +
       Array.from(e.querySelectorAll(".s")).map(s => s.textContent).join("\n"))
     .reverse().join("\n\n");
-  navigator.clipboard.writeText(text).then(() => {
+  const done = () => {
     document.getElementById("copyLog").textContent = "Copié !";
     setTimeout(() => { document.getElementById("copyLog").textContent = "Copier"; }, 1200);
-  });
+  };
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(done).catch(() => fallbackCopy(text, done));
+  } else {
+    fallbackCopy(text, done);
+  }
 });
+
+function fallbackCopy(text, done) {
+  const ta = document.createElement("textarea");
+  ta.value = text;
+  ta.style.position = "fixed";
+  ta.style.opacity = "0";
+  document.body.appendChild(ta);
+  ta.select();
+  try { document.execCommand("copy"); } catch (e) {}
+  document.body.removeChild(ta);
+  done();
+}
 document.getElementById("clearLog").addEventListener("click", () => {
   document.getElementById("log").innerHTML = "";
 });

@@ -1,0 +1,679 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Après 12 années — Lanceur de tables aléatoires</title>
+<style>
+  :root {
+    --bg: #14110f;
+    --panel: #1e1916;
+    --panel2: #262019;
+    --border: #3a2f26;
+    --text: #d8cfc2;
+    --muted: #8a7d6d;
+    --accent: #c9a227;
+    --accent2: #8c2f2f;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: Georgia, 'Times New Roman', serif;
+    line-height: 1.5;
+  }
+  header {
+    padding: 16px 24px 10px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 12px;
+  }
+  header h1 { margin: 0; font-size: 22px; color: var(--accent); letter-spacing: 1px; }
+  header .sub { color: var(--muted); font-size: 13px; font-style: italic; }
+  .yearbar {
+    display: flex; align-items: center; gap: 10px;
+    padding: 10px 24px;
+    background: var(--panel);
+    border-bottom: 1px solid var(--border);
+    flex-wrap: wrap;
+  }
+  .yearbar strong { color: var(--accent); font-size: 18px; min-width: 160px; }
+  .yearbar .note { color: var(--muted); font-size: 12px; font-style: italic; }
+  button {
+    background: var(--panel2);
+    color: var(--text);
+    border: 1px solid var(--border);
+    padding: 6px 12px;
+    border-radius: 4px;
+    cursor: pointer;
+    font-family: inherit;
+    font-size: 14px;
+  }
+  button:hover { border-color: var(--accent); color: var(--accent); }
+  .toggles { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); }
+  select {
+    background: var(--panel2); color: var(--text);
+    border: 1px solid var(--border); border-radius: 4px;
+    padding: 5px 8px; font-family: inherit; font-size: 13px;
+  }
+  main {
+    display: grid;
+    grid-template-columns: 1fr 320px;
+    gap: 16px;
+    padding: 16px 24px 40px;
+    max-width: 1200px;
+    margin: 0 auto;
+  }
+  @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+  .section { margin-bottom: 22px; }
+  .section > h2 {
+    font-size: 15px;
+    text-transform: uppercase;
+    letter-spacing: 2px;
+    color: var(--accent);
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 6px;
+    margin: 0 0 12px;
+  }
+  .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 12px; }
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 12px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .card h3 { margin: 0; font-size: 15px; }
+  .card .meta { font-size: 12px; color: var(--muted); }
+  .card .result {
+    min-height: 46px;
+    background: var(--panel2);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 8px 10px;
+    font-size: 13.5px;
+  }
+  .card .result .dice { color: var(--accent); font-size: 11.5px; margin-right: 6px; }
+  .card .result .sub { display: block; color: var(--muted); font-size: 12.5px; margin-top: 4px; border-top: 1px dashed var(--border); padding-top: 4px; }
+  .card .actions { display: flex; gap: 8px; }
+  .card .actions .roll { flex: 1; background: var(--accent2); border-color: #a54343; color: #f0e6d8; font-weight: bold; }
+  .card .actions .roll:hover { background: #a13c3c; color: #fff; }
+  .infobox {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--accent);
+    border-radius: 6px;
+    padding: 12px 16px;
+    font-size: 14px;
+  }
+  .infobox h3 { margin: 0 0 8px; color: var(--accent); font-size: 15px; }
+  .infobox ul { margin: 0; padding-left: 18px; }
+  .logpanel {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 12px 14px;
+    align-self: start;
+    position: sticky;
+    top: 12px;
+    max-height: calc(100vh - 24px);
+    display: flex;
+    flex-direction: column;
+  }
+  .logpanel h2 { margin: 0 0 10px; font-size: 15px; color: var(--accent); text-transform: uppercase; letter-spacing: 2px; }
+  #log { overflow-y: auto; flex: 1; font-size: 12.5px; }
+  #log .entry { padding: 6px 0; border-bottom: 1px dashed var(--border); }
+  #log .entry .t { color: var(--muted); font-size: 11px; }
+  #log .entry .d { color: var(--accent); font-size: 11px; }
+  #log .entry .r { }
+  #log .entry .s { color: var(--muted); display: block; font-size: 11.5px; }
+  footer { padding: 14px 24px 26px; color: var(--muted); font-size: 11.5px; max-width: 1200px; margin: 0 auto; }
+  dialog {
+    background: var(--panel);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    max-width: 680px;
+    width: 94%;
+  }
+  dialog::backdrop { background: rgba(0,0,0,.7); }
+  dialog textarea { width: 100%; min-height: 300px; background: var(--panel2); color: var(--text); border: 1px solid var(--border); font-family: monospace; font-size: 12px; padding: 10px; border-radius: 4px; }
+  dialog .row { display: flex; gap: 8px; justify-content: flex-end; margin-top: 10px; flex-wrap: wrap; }
+  dialog .notice { color: var(--muted); font-size: 12.5px; font-style: italic; margin-top: 0; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Après 12 années</h1>
+  <span class="sub">Lanceur de tables — mécaniques officielles de Twelve Years (Quick Play, 2ᵉ éd.)</span>
+</header>
+
+<div class="yearbar">
+  <strong id="yearLabel">Année 1 / 12</strong>
+  <button id="yearPrev">←</button>
+  <button id="yearNext">+ 1 an</button>
+  <button id="yearReset" title="Repartir de l'année 1">↺</button>
+  <span class="note">une année passe quand la bande entière meurt ou est Perdue dans le Fae</span>
+  <span style="flex:1"></span>
+  <span class="toggles">
+    <label><input type="checkbox" id="newHex"> Nouvel hex (rencontres 1–12)</label>
+    <label>Monstres&nbsp;
+      <select id="monsterSet">
+        <option value="Monstre de donjon (d12)">Standard</option>
+        <option value="Monstre supplémentaire (d12)">Supplémentaire</option>
+      </select>
+    </label>
+    <button id="btnEdit">✎ Tables</button>
+  </span>
+</div>
+
+<main>
+  <div id="tables"></div>
+
+  <aside class="logpanel">
+    <h2>Journal</h2>
+    <div id="log"></div>
+    <div style="margin-top:10px; display:flex; gap:8px;">
+      <button id="copyLog" style="flex:1">Copier</button>
+      <button id="clearLog" style="flex:1">Vider</button>
+    </div>
+  </aside>
+</main>
+
+<footer>
+  Outil indépendant — fan-made. « Cette application est une production indépendante et n'est pas affiliée à Max Moon Games.
+  Elle est publiée sous la Twelve Years Third Party License. Twelve Years est copyright Max Moon Games. »
+  Mécaniques et règles réutilisées librement conformément à cette licence ; les descriptions sont des paraphrases en français.
+  Tables éditables et données sauvegardées dans ce navigateur.
+</footer>
+
+<dialog id="editDialog">
+  <h2 style="margin-top:0; color:var(--accent)">Éditer les tables</h2>
+  <p class="notice">Une entrée par ligne. Jet uniforme (dé = nombre de lignes).
+  Automatisations reconnues dans le texte : « Jet double » (2 relances de cette table), « Relance ×3 »,
+  et tout nom de table cité dans une entrée déclenche un jet en chaîne.
+  Les dés notés NdM (ex. 1d12) sont lancés automatiquement.</p>
+  <select id="editSelect" style="width:100%; padding:8px; background:var(--panel2); color:var(--text); border:1px solid var(--border); border-radius:4px; font-family:inherit;"></select>
+  <textarea id="editTextarea" spellcheck="false"></textarea>
+  <div class="row">
+    <button id="editReset">Restaurer l'officiel</button>
+    <button id="editExport">Exporter (JSON)</button>
+    <button id="editImport">Importer (JSON)</button>
+    <button id="editSave" style="background:var(--accent2); border-color:#a54343;">Enregistrer</button>
+    <button id="editClose">Fermer</button>
+  </div>
+</dialog>
+
+<dialog id="importDialog">
+  <h2 style="margin-top:0; color:var(--accent)">Importer un set (JSON)</h2>
+  <textarea id="importTextarea" spellcheck="false" placeholder='{"Nom de table": ["entrée 1", "entrée 2"]}'></textarea>
+  <div class="row">
+    <button id="importConfirm" style="background:var(--accent2); border-color:#a54343;">Importer</button>
+    <button id="importCancel">Annuler</button>
+  </div>
+</dialog>
+
+<script>
+const DEFAULT_TABLES = {
+  "Archétype (d4)": [
+    "Ermite — 8 PV · Pouvoir : Soin · Faiblesse : Pacifiste",
+    "Voleur — 12 PV · Pouvoir : Crochetage · Faiblesse : Instinct de survie",
+    "Peuple Fae — 10 PV · Pouvoir : Savoir · Faiblesse : Répulsif au fer",
+    "Géant — 30 PV · Pouvoir : Force brute · Faiblesse : Lent"
+  ],
+  "Arme (d6)": [
+    "Hache — 1d12 dégâts · 10g",
+    "Fléau à pointes — 1d10 dégâts · 8g",
+    "Épée — 1d8 dégâts · 6g",
+    "Arc — 1d8 dégâts · 6g",
+    "Bâton — 1d6 dégâts · 1g",
+    "Fronde — 1d4 dégâts · 1g"
+  ],
+  "Or de départ (d4)": ["1g", "5g", "10g", "20g"],
+
+  "Qualité du butin (d6)": [
+    "Brisée — valeur réduite à 1",
+    "Ordinaire — aucun modificateur",
+    "Antique — valeur doublée",
+    "Ornée — valeur ×10",
+    "Magique — jet sur la table Magie, valeur réduite à 0",
+    "Jet double"
+  ],
+  "Objet de butin (d12)": [
+    "Miroir* — 5g",
+    "Champignon* — 0g",
+    "Pièce — 1g",
+    "Bottes — 2g",
+    "Bouclier de bois — 5g (+1 PV)",
+    "Arme — jet sur la table Arme",
+    "Armure — 10g (+4 PV)",
+    "Livre — 5g",
+    "Bague — 10g",
+    "Coffre — 50g (pas de qualité)",
+    "Clé* — 1g",
+    "Couronne* — 100g"
+  ],
+  "Magie (d8)": [
+    "Maudite — il faut l'obtenir : à utiliser immédiatement ; gardée si non consommable · −1 permanent aux jets de dégâts · Permanent",
+    "Clairvoyante — choisissez qui encaisse les dégâts au lieu de tirer au hasard · Permanent",
+    "Régénération — ressuscite et soigne entièrement un membre · Unique",
+    "Aimée de la Lune — au lieu d'une attaque réussie : soigne 5 PV d'un membre, ou une fois : soigne toute la bande · Au choix",
+    "Démoniaque — possède un membre au hasard, immédiatement rencontré comme ennemi · Permanent",
+    "Épines — +1 aux dégâts, ou une fois : +1 à n'importe quel jet d'attaque · Au choix",
+    "Touché par les Fae — un ennemi tombe sous votre contrôle et rejoint la bande · Unique",
+    "Mort — tue instantanément un ennemi · Unique"
+  ],
+  "Objet unique (d6)": [
+    "Miroir magique — pas de pouvoir : la bande est aspirée dans un portail à sens unique, Perdue dans le Fae 1d10 ans",
+    "Clé magique — une fois : téléporte la bande vers n'importe quel portail de pierre",
+    "Champignon des Fae — la bande est contrainte de le manger : Perdue dans le Fae 1d4 ans",
+    "Champignon de la mort — un membre au hasard (sauf Peuple Fae) meurt immédiatement",
+    "Couronne magique antique — victoire alternative : détruire la couronne originale détruit le Roi Liche",
+    "Livre de la mort — un membre au hasard (sauf Ermite) meurt immédiatement"
+  ],
+
+  "Combat (d6)": [
+    "Ennemi — coup palpable : dégâts ×2",
+    "Ennemi — touché : dégâts normaux",
+    "Ennemi — coup faible : ½ dégâts",
+    "Les deux — coup faible : ½ dégâts",
+    "Bande — touchée : dégâts normaux",
+    "Bande — coup palpable : dégâts ×2"
+  ],
+  "Évasion (d4)": [
+    "L'ennemi touche, tentative de fuite ratée",
+    "L'ennemi suit la bande jusqu'au prochain hex / salle",
+    "La bande fuit ennemis et pièges, mais ne récupère aucun butin",
+    "La bande récupère tout le butin et fuit ennemis et pièges"
+  ],
+
+  "Terrain d'hex (d6)": [
+    "Grand lac — hex infranchissable définitivement : retour à l'hex précédent",
+    "Forêt calme — pas de rencontre ce tour seulement ; forêt normale au retour",
+    "Clairière — passage libre, jamais de jet de rencontre",
+    "Marais — jet sur la table Rencontre d'hexploration",
+    "Collines — jet sur la table Rencontre d'hexploration",
+    "Forêt — jet sur la table Rencontre d'hexploration"
+  ],
+  "Rencontre d'hexploration (d12)": [
+    "Épaisse brume — Perdu dans le Fae 1d4 ans",
+    "Créature — jet sur la table Créature des terres sauvages",
+    "Rien — vous avez cru percevoir quelque chose… ce n'était rien",
+    "Créature — jet sur la table Créature des terres sauvages",
+    "Ami — jet sur la table Ami",
+    "Noble égaré — offre 100g pour être escorté jusqu'au village le plus proche ; progression de niveau possible",
+    "Colporteur — achète/échange du butin ordinaire ; échange un objet de butin contre une escorte jusqu'au prochain hex ; progression possible",
+    "Portail de pierre — téléportation jusqu'à 6 hex sans rencontre · Permanent",
+    "Cercle de fées — soigne entièrement la bande à chaque visite · Permanent",
+    "Entrée de donjon gardée — jet sur Entrée de donjon et sur Créature des terres sauvages ; l'entrée est inaccessible tant que la créature vit",
+    "Entrée de donjon gardée — comme le 10",
+    "Entrée de donjon — jet sur la table Entrée de donjon"
+  ],
+  "Créature des terres sauvages (d12)": [
+    "Cerf — PV : — · Dégâts : — · fuit toujours, échappe toujours",
+    "Vignes conscientes — 20 PV · 1d4 · impossible à fuir",
+    "Traîtrise de corbeaux — 4 PV · 1d4 · nombre rencontré : 1d12",
+    "Crapaud venimeux — 4 PV · 1d12 · si touché : −1 PV par hex ou salle tant que non soigné",
+    "Scarabée gargantuesque — 24 PV · 1d12 · +4 dégâts",
+    "Géant des collines — 36 PV · 1d12 · +1 dégâts ; n'attaque ni ne suit une bande comptant un Géant",
+    "Meute de loups — 8 PV · 1d8 · nombre rencontré : 1d6",
+    "Peuple du Feu — 16 PV · 1d6 · n'attaque ni ne suit une bande comptant un Peuple Fae ; si touché : 1d4 dégâts par hex tant que non soigné",
+    "Elfe hostile — 18 PV · 1d8 · +1 dégâts subis des armes métalliques ; pose un piège 1d12 en cas de fuite ratée ; n'attaque pas une bande comptant un Peuple Fae",
+    "Banshee — PV : — · 1d6 · invulnérable, ne peut être blessée",
+    "Jet double",
+    "Satyre — 20 PV · Dégâts : — · à chaque jet de touche ennemi, envoûte la bande (boisson, musique) : Perdue dans le Fae 1d6 ans"
+  ],
+  "Ami (d10)": [
+    "Popplecrop Slink — petit gnome filou : raconte une histoire et dérobe tout l'or et l'objet le plus précieux ; insaisissable ; la bande gagne 1 niveau par 100g volés (arrondi inférieur)",
+    "Marchand itinérant — achète et vend les objets ordinaires aux prix listés",
+    "Femme sage — pour 100g, indique où se trouve une couronne (entrée de donjon à 6 hex) ; le premier butin de ce lieu est automatiquement une couronne",
+    "Aventurier mourant — révèle un lieu de butin non gardé : la prochaine rencontre est automatiquement du butin ; +1 niveau à la récupération",
+    "Thogwood Billiam — demi-homme égaré : presse de fuir ; sautez la prochaine rencontre, ou la prochaine porte est automatiquement une sortie",
+    "Gerhardus Zauber — nain écailleux à la recherche de dragons : se joint pour un combat et bat automatiquement le prochain monstre ou la prochaine créature",
+    "Renégat — se joint pour 50g, sans progression de niveau ; générez un nouveau membre",
+    "Nouveau membre — se joint sans progression de niveau ; générez un nouveau membre",
+    "Phim Pham — arbre marcheur et parlant : un enfant-plante rejoint la bande (stats de Peuple Fae)",
+    "Ellas — elfe bienveillant et redoutable : +1 niveau d'entraînement contre 50g ou un arc"
+  ],
+  "Entrée de donjon (d6)": [
+    "Étang — le reflet saisit la bande et l'entraîne : entrée immédiate obligatoire, Perdue dans le Fae 1d6 ans",
+    "Gouffre — le sol cède : chaque membre subit 1d4 dégâts ; la bande peut remonter",
+    "Ruines anciennes entourées de statues macabres",
+    "Arbre colossal percé d'une porte artisanale",
+    "Puits abandonné depuis longtemps, échelle de corde pendante",
+    "Caverne condamnée — la barrière pourrie se retire facilement"
+  ],
+
+  "Taille de salle (d4)": ["Exiguë", "Petite", "Moyenne", "Vaste"],
+  "Type de salle (d4)": ["Caverne", "Couloir", "Rectiligne", "Ronde"],
+  "Portes (d6)": [
+    "Impasse",
+    "Impasse",
+    "1 porte",
+    "2 portes",
+    "Escalier descendant",
+    "Jet double (un second 6 = sortie du donjon)"
+  ],
+  "Rencontre de donjon (d12)": [
+    "Piège — 1d12 dégâts à un membre tiré au hasard",
+    "Piège — comme le 1",
+    "Rien",
+    "Rien",
+    "2 monstres — deux jets sur la table Monstre de donjon",
+    "Monstre — un jet sur la table Monstre de donjon",
+    "2 monstres + butin — deux jets sur Monstre de donjon et un Objet de butin",
+    "1 monstre + butin — un jet sur Monstre de donjon et un Objet de butin",
+    "Butin + piège — un Objet de butin piégé",
+    "Monstre + Ami — un jet sur Monstre de donjon puis sur Ami (monstre d'abord)",
+    "Butin — un Objet de butin",
+    "Porte secrète — une porte supplémentaire dans la salle"
+  ],
+  "Monstre de donjon (d12)": [
+    "Squelette — 10 PV · 1d4 · crée un autre squelette à chaque coup palpable contre la bande",
+    "Gobelin — 12 PV · 1d4 · un gobelin de plus arrive à chaque attaque ou tentative de fuite",
+    "Gelée vivante — 20 PV · 1d6 · impossible à fuir",
+    "Ombre — PV : — · 1d8 · disparaît quand la bande la touche ; coup palpable : la bande perd un niveau",
+    "Ogre — 36 PV · 1d10 · +2 dégâts supplémentaires",
+    "Troll à deux têtes — 40 PV · 1d12 · ne peut être tué que par un coup palpable",
+    "Cyclope — 48 PV · 1d12 · s'il est attaqué, tous les survivants de la bande meurent dans l'année",
+    "Golem de pierre — 60 PV · 1d12 · facile à fuir : échec de fuite et de fouille uniquement sur 1",
+    "Zombie — 10 PV · 1d4 · tout membre touché devient zombie au prochain hex",
+    "Jet double",
+    "Relance ×3 (trois fois le même monstre)",
+    "Démon — 72 PV · 3d6 · coup palpable contre la bande : tous prennent feu et meurent"
+  ],
+  "Monstre supplémentaire (d12)": [
+    "Jet double",
+    "Chaudron de chauves-souris — 2 PV · 1d4 · nombre rencontré : 3d10",
+    "Kobold — 10 PV · 1d6 · la prochaine salle inexplorée contient un kobold de plus que la précédente",
+    "Rats géants — 6 PV · 1d6 · nombre rencontré : 2d6",
+    "Fantôme — PV : — · 1 dégât · hante un membre au hasard ; le suit partout, impossible à fuir ; 1 dégât par salle ou hex",
+    "Voleur — 18 PV · 1d8 · coup palpable : vole l'objet le plus précieux ou jusqu'à 100g (le plus précieux des deux)",
+    "Guerrier squelette — 30 PV · 1d12 · porte un Objet de butin et une Arme",
+    "Doppelganger — PV et dégâts d'un membre tiré au hasard, sous une apparence grotesque de celui-ci",
+    "Statue animée — 100 PV · 4d10 · n'est animée que tant qu'on la regarde ; fuite libre possible (sans butin)",
+    "Démon-grenouille — 48 PV · 1d6 · coup palpable : saisit et avale un membre entier (sauf un Géant)",
+    "Minotaure — 60 PV · 2d12 · porte une hache maudite : qui la manie devient minotaure ; une bande comptant un minotaure ne peut ni recruter ni commercer",
+    "Sorcier-Œil — 72 PV · 3d6 · œil flottant géant ; coup palpable : rayon de désintégration, un membre au hasard meurt"
+  ]
+};
+
+const SECTIONS = [
+  { title: "Personnage & bande", tables: ["Archétype (d4)", "Arme (d6)", "Or de départ (d4)"] },
+  { title: "Butin", tables: ["Qualité du butin (d6)", "Objet de butin (d12)", "Magie (d8)", "Objet unique (d6)"] },
+  { title: "Combat & fuite", tables: ["Combat (d6)", "Évasion (d4)"] },
+  { title: "Hexploration — les terres sauvages", tables: ["Terrain d'hex (d6)", "Rencontre d'hexploration (d12)", "Créature des terres sauvages (d12)", "Ami (d10)", "Entrée de donjon (d6)"] },
+  { title: "Delving — les donjons", tables: ["Taille de salle (d4)", "Type de salle (d4)", "Portes (d6)", "Rencontre de donjon (d12)", "Monstre de donjon (d12)", "Monstre supplémentaire (d12)"] }
+];
+
+const SUNKEN_CASTLE = [
+  "Relancer impasses et sorties si nécessaire, pour garantir au moins 6 salles.",
+  "Toutes les salles contiennent 1d6 squelettes, sauf la salle du trône.",
+  "La salle du trône est toujours la 6ᵉ salle rencontrée du château.",
+  "Les attaques du Roi Liche sont toutes des coups mortels instantanés sur un membre.",
+  "Le Roi Liche est vaincu en lui posant une couronne sur la tête : jet d'attaque réussi (5–6) ou résultat maximal d'un jet d'évasion (4)."
+];
+
+const STORAGE_KEY = "apres12_official_tables_v1";
+const YEAR_KEY = "apres12_year_v1";
+
+let tables = load();
+let year = loadYear();
+
+function load() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === "object" && Object.keys(parsed).length) return parsed;
+    }
+  } catch (e) {}
+  return JSON.parse(JSON.stringify(DEFAULT_TABLES));
+}
+function save() { localStorage.setItem(STORAGE_KEY, JSON.stringify(tables)); }
+function loadYear() {
+  const y = parseInt(localStorage.getItem(YEAR_KEY), 10);
+  return Number.isFinite(y) && y >= 1 && y <= 12 ? y : 1;
+}
+function saveYear() { localStorage.setItem(YEAR_KEY, String(year)); }
+
+function die(n) { return 1 + Math.floor(Math.random() * n); }
+
+function rollDiceSubstitutions(text) {
+  return text.replace(/(\d+)d(\d+)/g, (m, a, b) => {
+    const count = Math.max(1, Math.min(20, parseInt(a, 10)));
+    let total = 0;
+    for (let i = 0; i < count; i++) total += die(parseInt(b, 10));
+    return m + " = " + total;
+  });
+}
+
+function resolveEntry(name, depth) {
+  if (depth > 3) return { dice: "", text: "…", subs: [] };
+  let entries = tables[name];
+  if (!entries || !entries.length) return { dice: "", text: "—", subs: [] };
+
+  const isHexEnc = name === "Rencontre d'hexploration (d12)";
+  if (isHexEnc && !document.getElementById("newHex").checked) {
+    entries = entries.slice(0, 6);
+  }
+  const r = die(entries.length);
+  const dice = "d" + entries.length + " → " + r;
+  let raw = entries[r - 1];
+
+  const subs = [];
+  if (raw === "Jet double") {
+    for (let i = 0; i < 2; i++) {
+      const sub = resolveEntry(name, depth + 1);
+      subs.push({ name: name + " (relance)", ...sub });
+    }
+    return { dice, text: "Jet double → voir relances", subs };
+  }
+  if (raw.startsWith("Relance ×3")) {
+    for (let i = 0; i < 3; i++) {
+      const sub = resolveEntry(name, depth + 1);
+      subs.push({ name: name + " (relance)", ...sub });
+    }
+    return { dice, text: raw, subs };
+  }
+
+  let text = rollDiceSubstitutions(raw);
+
+  const selfTrig = name.replace(/ \(d\d+\)$/, "");
+  const chainList = Object.keys(tables)
+    .map(k => ({ key: k, trig: k.replace(/ \(d\d+\)$/, "") }))
+    .filter(o => o.trig !== selfTrig && text.includes(o.trig))
+    .sort((a, b) => b.trig.length - a.trig.length)
+    .slice(0, 4);
+  for (const o of chainList) {
+    const target = o.key.startsWith("Monstre de donjon")
+      ? document.getElementById("monsterSet").value
+      : o.key;
+    const sub = resolveEntry(target, depth + 1);
+    subs.push({ name: target, ...sub });
+  }
+  return { dice, text, subs };
+}
+
+function escapeRegExp(s) { return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); }
+
+function addLog(name, res) {
+  const log = document.getElementById("log");
+  const div = document.createElement("div");
+  div.className = "entry";
+  const t = document.createElement("div"); t.className = "t"; t.textContent = name;
+  const d = document.createElement("div"); d.className = "d"; d.textContent = res.dice;
+  const r = document.createElement("div"); r.className = "r"; r.textContent = res.text;
+  div.appendChild(t); div.appendChild(d); div.appendChild(r);
+  for (const s of res.subs || []) {
+    const sd = document.createElement("span"); sd.className = "s";
+    sd.textContent = "↳ " + s.name + " [" + s.dice + "] " + s.text + (s.subs && s.subs.length ? " " + s.subs.map(x => "↳ " + x.text).join(" / ") : "");
+    div.appendChild(sd);
+  }
+  log.prepend(div);
+}
+
+function showResult(el, res) {
+  el.innerHTML = "";
+  const dd = document.createElement("span"); dd.className = "dice"; dd.textContent = res.dice;
+  el.appendChild(dd);
+  el.appendChild(document.createTextNode(res.text));
+  for (const s of res.subs || []) {
+    const sub = document.createElement("span"); sub.className = "sub";
+    sub.textContent = "↳ [" + s.dice + "] " + s.text;
+    el.appendChild(sub);
+  }
+}
+
+function render() {
+  const root = document.getElementById("tables");
+  root.innerHTML = "";
+  for (const sec of SECTIONS) {
+    const s = document.createElement("div");
+    s.className = "section";
+    const h = document.createElement("h2"); h.textContent = sec.title;
+    s.appendChild(h);
+    const cards = document.createElement("div"); cards.className = "cards";
+    for (const name of sec.tables) {
+      const entries = tables[name] || [];
+      const card = document.createElement("div"); card.className = "card";
+      const h3 = document.createElement("h3"); h3.textContent = name;
+      const meta = document.createElement("div"); meta.className = "meta";
+      meta.textContent = entries.length + " entrées · dé à " + entries.length + " faces";
+      const result = document.createElement("div"); result.className = "result";
+      result.innerHTML = "<span style='color:var(--muted)'>—</span>";
+      const actions = document.createElement("div"); actions.className = "actions";
+      const btn = document.createElement("button");
+      btn.className = "roll";
+      btn.textContent = "🎲 Lancer";
+      btn.addEventListener("click", () => {
+        const res = resolveEntry(name, 0);
+        showResult(result, res);
+        addLog(name, res);
+      });
+      actions.appendChild(btn);
+      card.appendChild(h3); card.appendChild(meta); card.appendChild(result); card.appendChild(actions);
+      cards.appendChild(card);
+    }
+    s.appendChild(cards);
+    root.appendChild(s);
+  }
+  const castle = document.createElement("div");
+  castle.className = "section";
+  const ch = document.createElement("h2"); ch.textContent = "Château Englouti du Sud";
+  castle.appendChild(ch);
+  const box = document.createElement("div"); box.className = "infobox";
+  const ul = document.createElement("ul");
+  for (const rule of SUNKEN_CASTLE) {
+    const li = document.createElement("li"); li.textContent = rule;
+    ul.appendChild(li);
+  }
+  box.appendChild(ul);
+  castle.appendChild(box);
+  root.appendChild(castle);
+}
+
+function renderYear() {
+  const el = document.getElementById("yearLabel");
+  el.textContent = "Année " + year + " / 12";
+  el.style.color = year === 12 ? "var(--accent2)" : "";
+}
+
+document.getElementById("yearPrev").addEventListener("click", () => {
+  year = Math.max(1, year - 1); saveYear(); renderYear();
+});
+document.getElementById("yearNext").addEventListener("click", () => {
+  year = Math.min(12, year + 1); saveYear(); renderYear();
+});
+document.getElementById("yearReset").addEventListener("click", () => {
+  year = 1; saveYear(); renderYear();
+});
+
+const dlg = document.getElementById("editDialog");
+const sel = document.getElementById("editSelect");
+const ta = document.getElementById("editTextarea");
+
+document.getElementById("btnEdit").addEventListener("click", () => {
+  sel.innerHTML = "";
+  for (const name of Object.keys(tables)) {
+    const opt = document.createElement("option");
+    opt.value = name; opt.textContent = name;
+    sel.appendChild(opt);
+  }
+  ta.value = tables[sel.value].join("\n");
+  dlg.showModal();
+});
+sel.addEventListener("change", () => { ta.value = tables[sel.value].join("\n"); });
+document.getElementById("editSave").addEventListener("click", () => {
+  const lines = ta.value.split("\n").map(l => l.trim()).filter(Boolean);
+  tables[sel.value] = lines;
+  save();
+  render();
+});
+document.getElementById("editReset").addEventListener("click", () => {
+  tables = JSON.parse(JSON.stringify(DEFAULT_TABLES));
+  save(); render();
+  ta.value = tables[sel.value].join("\n");
+});
+document.getElementById("editExport").addEventListener("click", () => {
+  ta.value = JSON.stringify(tables, null, 2);
+  ta.select();
+});
+document.getElementById("editImport").addEventListener("click", () => {
+  document.getElementById("importTextarea").value = "";
+  document.getElementById("importDialog").showModal();
+});
+document.getElementById("importConfirm").addEventListener("click", () => {
+  try {
+    const parsed = JSON.parse(document.getElementById("importTextarea").value);
+    const clean = {};
+    for (const [k, v] of Object.entries(parsed)) {
+      if (Array.isArray(v)) clean[k] = v.filter(x => typeof x === "string" && x.trim());
+    }
+    tables = clean;
+    save(); render();
+    document.getElementById("importDialog").close();
+    dlg.close();
+  } catch (e) {
+    alert("JSON invalide : " + e.message);
+  }
+});
+document.getElementById("importCancel").addEventListener("click", () => {
+  document.getElementById("importDialog").close();
+});
+document.getElementById("editClose").addEventListener("click", () => dlg.close());
+
+document.getElementById("copyLog").addEventListener("click", () => {
+  const text = Array.from(document.querySelectorAll("#log .entry"))
+    .map(e => e.querySelector(".t").textContent + " [" + e.querySelector(".d").textContent + "] " +
+      e.querySelector(".r").textContent + "\n" +
+      Array.from(e.querySelectorAll(".s")).map(s => s.textContent).join("\n"))
+    .reverse().join("\n\n");
+  navigator.clipboard.writeText(text).then(() => {
+    document.getElementById("copyLog").textContent = "Copié !";
+    setTimeout(() => { document.getElementById("copyLog").textContent = "Copier"; }, 1200);
+  });
+});
+document.getElementById("clearLog").addEventListener("click", () => {
+  document.getElementById("log").innerHTML = "";
+});
+
+document.addEventListener("keydown", e => {
+  if (dlg.open || document.getElementById("importDialog").open) return;
+  if ((e.key === " " || e.key === "Enter") && document.activeElement === document.body) {
+    const first = document.querySelector(".card button.roll");
+    if (first) { e.preventDefault(); first.click(); }
+  }
+});
+
+renderYear();
+render();
+</script>
+</body>
+</html>

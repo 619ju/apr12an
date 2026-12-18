@@ -124,6 +124,10 @@
   .member .reroll { margin-left: auto; background: none; border: none; color: var(--muted); cursor: pointer; padding: 0 4px; font-size: 14px; }
   .member .reroll:hover { color: var(--accent); }
   .member .stat { color: var(--muted); font-size: 12px; margin-top: 4px; }
+  .map-wrap { overflow: auto; background: var(--panel2); border: 1px solid var(--border); border-radius: 6px; padding: 8px; }
+  .legend { display: flex; flex-wrap: wrap; gap: 10px; font-size: 12px; color: var(--muted); margin-top: 8px; align-items: center; }
+  .legend .chip { display: inline-flex; align-items: center; gap: 4px; }
+  .legend .sw { width: 12px; height: 12px; border-radius: 3px; display: inline-block; border: 1px solid var(--border); }
   .logpanel {
     background: var(--panel);
     border: 1px solid var(--border);
@@ -506,20 +510,69 @@ function pickRaw(name) {
 
 function rollBandMember(i) {
   band.members[i] = {
+    loot: band.members[i] && band.members[i].loot,
     arch: pickRaw("Archétype (d4)"),
     weap: pickRaw("Arme (d6)")
   };
 }
 
+function qualityRolls() {
+  const first = die(6);
+  if (first !== 6) return { rolls: [first], trapped: false };
+  const a = die(6), b = die(6);
+  return { rolls: [a, b].filter(x => x !== 6), trapped: b === 6 };
+}
+
+function qualityApply(idx, v) {
+  if (idx === 1) return 1;
+  if (idx === 3) return v * 2;
+  if (idx === 4) return v * 10;
+  return v;
+}
+
+function lootFor() {
+  const itemRaw = pickRaw("Objet de butin (d12)");
+  const itemName = itemRaw.split(" — ")[0];
+  if (itemName.endsWith("*")) return itemName + " · objet unique, pas de qualité";
+  if (itemName === "Coffre") return "Coffre — 50g (pas de qualité)";
+  let base = 1, label = itemName;
+  if (itemName === "Arme") {
+    const w = pickRaw("Arme (d6)");
+    const wm = w.match(/(\d+)g/);
+    base = wm ? parseInt(wm[1], 10) : 1;
+    label = "Arme (" + w.split(" — ")[0] + ")";
+  } else {
+    const vm = itemRaw.match(/(\d+)g/);
+    base = vm ? parseInt(vm[1], 10) : 1;
+  }
+  const q = qualityRolls();
+  let value = base;
+  const notes = [];
+  for (const idx of q.rolls) {
+    if (idx === 5) {
+      const mag = pickRaw("Magie (d8)");
+      notes.push("Magique → " + mag.split(" — ")[0]);
+      value = 0;
+    } else {
+      value = qualityApply(idx, value);
+      notes.push(tables["Qualité du butin (d6)"][idx - 1].split(" — ")[0]);
+    }
+  }
+  return label + " · " + notes.join(" + ") + " · " + value + "g" + (q.trapped ? " · ⚠ PIÉGÉ" : "");
+}
+
 function rollBand() {
   band = { members: [], gold: "" };
-  for (let i = 0; i < 4; i++) rollBandMember(i);
+  for (let i = 0; i < 4; i++) {
+    rollBandMember(i);
+    band.members[i].loot = lootFor();
+  }
   band.gold = pickRaw("Or de départ (d4)");
   saveBand();
   render();
   addLog("Création de la bande", {
-    dice: "4 × (d4 archétype + d6 arme) + d4 or",
-    text: band.members.map((m, i) => (i + 1) + ". " + m.arch.split(" — ")[0] + " · " + m.weap.split(" — ")[0]).join("  |  ") + "  —  " + band.gold,
+    dice: "4 × (d4 archétype + d6 arme + d12 butin + d6 qualité) + d4 or",
+    text: band.members.map((m, i) => (i + 1) + ". " + m.arch.split(" — ")[0] + " · " + m.weap.split(" — ")[0] + " · 🎁 " + m.loot).join("  |  ") + "  —  " + band.gold,
     subs: []
   });
 }
@@ -536,7 +589,7 @@ function bandSection() {
   head.className = "band-head";
   const btn = document.createElement("button");
   btn.className = "roll";
-  btn.textContent = band ? "↻ Recréer la bande (4 aventuriers + or)" : "🎲 Créer la bande (4 aventuriers + or)";
+  btn.textContent = band ? "↻ Recréer la bande (4 aventuriers, butin + or)" : "🎲 Créer la bande (4 aventuriers, butin + or)";
   btn.addEventListener("click", rollBand);
   head.appendChild(btn);
   if (band) {
@@ -560,6 +613,12 @@ function bandSection() {
       rr.title = "Relancer ce membre";
       rr.addEventListener("click", () => { rollBandMember(i); saveBand(); render(); });
       h4.appendChild(rr);
+      const rl = document.createElement("button");
+      rl.className = "reroll";
+      rl.textContent = "🎁";
+      rl.title = "Relancer le butin de ce membre";
+      rl.addEventListener("click", () => { band.members[i].loot = lootFor(); saveBand(); render(); });
+      h4.appendChild(rl);
       d.appendChild(h4);
       const a = document.createElement("div");
       a.textContent = m.arch;
@@ -568,11 +627,255 @@ function bandSection() {
       w.textContent = m.weap;
       d.appendChild(a);
       d.appendChild(w);
+      if (m.loot) {
+        const l = document.createElement("div");
+        l.className = "stat";
+        l.textContent = "🎁 " + m.loot;
+        d.appendChild(l);
+      }
       grid.appendChild(d);
     });
     card.appendChild(grid);
   }
   s.appendChild(card);
+  return s;
+}
+
+function newRoomCard() {
+  const card = document.createElement("div");
+  card.className = "card";
+  card.style.gridColumn = "1 / -1";
+  const h3 = document.createElement("h3");
+  h3.textContent = "Nouvelle salle — en un clic";
+  const meta = document.createElement("div");
+  meta.className = "meta";
+  meta.textContent = "Taille (d4) + Type (d4) + Portes (d6) · à tirer pour chaque salle fraîchement découverte";
+  const result = document.createElement("div");
+  result.className = "result";
+  result.innerHTML = "<span style='color:var(--muted)'>—</span>";
+  const actions = document.createElement("div");
+  actions.className = "actions";
+  const btn = document.createElement("button");
+  btn.className = "roll";
+  btn.textContent = "🎲 Nouvelle salle";
+  btn.addEventListener("click", () => {
+    const size = resolveEntry("Taille de salle (d4)", 0);
+    const type = resolveEntry("Type de salle (d4)", 0);
+    const doors = resolveEntry("Portes (d6)", 0);
+    const res = {
+      dice: "d4 + d4 + d6",
+      text: size.text + " · " + type.text + " · Portes : " + doors.text,
+      subs: doors.subs || []
+    };
+    showResult(result, res);
+    addLog("Nouvelle salle", res);
+  });
+  actions.appendChild(btn);
+  card.appendChild(h3);
+  card.appendChild(meta);
+  card.appendChild(result);
+  card.appendChild(actions);
+  return card;
+}
+
+const MAP_KEY = "apres12_map_v1";
+const HEX_R = 5, HEX_SIZE = 24;
+const TERRAIN_COLORS = { 0: "#6b5a35", 1: "#27476b", 2: "#2c4a2e", 3: "#7a8f4e", 4: "#55522e", 5: "#6e625a", 6: "#3c5c3a" };
+const TERRAIN_NAMES = { 0: "Cité de départ", 1: "Grand lac", 2: "Forêt calme", 3: "Clairière", 4: "Marais", 5: "Collines", 6: "Forêt" };
+let map = loadMap();
+let mapSvgBox = null, mapPosLabel = null;
+
+function loadMap() {
+  if (store) {
+    try {
+      const raw = store.getItem(MAP_KEY);
+      if (raw) {
+        const p = JSON.parse(raw);
+        if (p && p.hexes && typeof p.pos === "string" && p.hexes[p.pos]) return p;
+      }
+    } catch (e) {}
+  }
+  return { hexes: { "0,0": { t: 0 } }, pos: "0,0" };
+}
+function saveMap() {
+  if (!store) return;
+  try { store.setItem(MAP_KEY, JSON.stringify(map)); } catch (e) {}
+}
+function hexKey(q, r) { return q + "," + r; }
+function neighborsOf(key) {
+  const parts = key.split(",");
+  const q = parseInt(parts[0], 10), r = parseInt(parts[1], 10);
+  return [[1, 0], [1, -1], [0, -1], [-1, 0], [-1, 1], [0, 1]].map(d => hexKey(q + d[0], r + d[1]));
+}
+function isAdjacent(a, b) { return neighborsOf(a).indexOf(b) !== -1; }
+
+function enterHex(key, visited) {
+  let h = map.hexes[key];
+  const isNew = !h;
+  if (isNew) {
+    h = map.hexes[key] = { t: die(6) };
+    visited = false;
+  }
+  if (h.t === 1) {
+    addLog("Carte — hex " + key, { dice: "", text: "Grand lac — hex infranchissable : vous restez où vous êtes.", subs: [] });
+    return;
+  }
+  map.pos = key;
+  const parts = [];
+  if (isNew) parts.push(TERRAIN_NAMES[h.t] + " (" + h.t + ")");
+  if (h.t === 0) {
+    h.encounter = "Cité de départ — en sécurité";
+  } else if (h.t === 3) {
+    h.encounter = "Clairière — passage libre";
+  } else if (h.t === 2 && isNew) {
+    h.encounter = "Forêt calme — aucune rencontre à la première traversée";
+  } else {
+    const res = resolveEntry("Rencontre d'hexploration (d12)", 0, visited);
+    h.encounter = res.text;
+    h.encNum = parseInt(res.dice.split("→ ")[1], 10) || 0;
+    if (res.subs && res.subs.length) h.encounter += " ↳ " + res.subs.map(s => s.text).join(" / ");
+    parts.push("Rencontre [" + res.dice + "] " + h.encounter);
+    const all = res.text + " " + (res.subs || []).map(s => s.text).join(" ");
+    const m = all.match(/Perdu dans le Fae 1d\d+ = (\d+) ans/);
+    if (m) {
+      const yrs = parseInt(m[1], 10);
+      year = Math.min(12, year + yrs);
+      saveYear();
+      renderYear();
+      parts.push("⏳ " + yrs + " an(s) — année " + year + "/12");
+    }
+  }
+  addLog("Carte — hex " + key, { dice: isNew ? "d6 terrain" : "déplacement", text: parts.join(" · ") || TERRAIN_NAMES[h.t], subs: [] });
+}
+
+function mapClick(key) {
+  const explored = !!map.hexes[key];
+  const adj = isAdjacent(map.pos, key);
+  if (!explored && !adj) return;
+  if (explored && !adj && key !== map.pos) return;
+  enterHex(key, explored);
+  saveMap();
+  if (mapSvgBox) { mapSvgBox.innerHTML = ""; mapSvgBox.appendChild(renderMapSvg()); }
+  if (mapPosLabel) mapPosLabel.textContent = "Position : " + map.pos;
+}
+
+function renderMapSvg() {
+  const NS = "http://www.w3.org/2000/svg";
+  const sqrt3 = Math.sqrt(3);
+  let minX = 1e9, maxX = -1e9, minY = 1e9, maxY = -1e9;
+  const cells = [];
+  for (let q = -HEX_R; q <= HEX_R; q++) {
+    for (let r = Math.max(-HEX_R, -q - HEX_R); r <= Math.min(HEX_R, -q + HEX_R); r++) {
+      const cx = HEX_SIZE * 1.5 * q;
+      const cy = HEX_SIZE * sqrt3 * (r + q / 2);
+      cells.push([q, r, cx, cy]);
+      if (cx < minX) minX = cx; if (cx > maxX) maxX = cx;
+      if (cy < minY) minY = cy; if (cy > maxY) maxY = cy;
+    }
+  }
+  const pad = HEX_SIZE + 4;
+  const svg = document.createElementNS(NS, "svg");
+  svg.setAttribute("viewBox", (minX - pad) + " " + (minY - pad) + " " + (maxX - minX + 2 * pad) + " " + (maxY - minY + 2 * pad));
+  svg.setAttribute("width", "100%");
+  svg.setAttribute("height", "460");
+  for (const cell of cells) {
+    const q = cell[0], r = cell[1], cx = cell[2], cy = cell[3];
+    const key = hexKey(q, r);
+    const h = map.hexes[key];
+    const pts = [];
+    for (let i = 0; i < 6; i++) {
+      const a = Math.PI / 180 * (60 * i);
+      pts.push((cx + HEX_SIZE * Math.cos(a)).toFixed(1) + "," + (cy + HEX_SIZE * Math.sin(a)).toFixed(1));
+    }
+    const poly = document.createElementNS(NS, "polygon");
+    poly.setAttribute("points", pts.join(" "));
+    poly.setAttribute("fill", h ? (TERRAIN_COLORS[h.t] || "#444") : "#1a1613");
+    poly.setAttribute("stroke", key === map.pos ? "#c9a227" : (h ? "#0d0b09" : (isAdjacent(map.pos, key) ? "#8a7d6d" : "#2a221c")));
+    poly.setAttribute("stroke-width", key === map.pos ? "3" : "1.5");
+    poly.setAttribute("stroke-dasharray", (!h && isAdjacent(map.pos, key)) ? "4 3" : "none");
+    poly.style.cursor = "pointer";
+    poly.addEventListener("click", () => mapClick(key));
+    const title = document.createElementNS(NS, "title");
+    title.textContent = h ? (TERRAIN_NAMES[h.t] + (h.encounter ? " — " + h.encounter : "")) : "Inexploré — cliquez pour vous y rendre";
+    poly.appendChild(title);
+    svg.appendChild(poly);
+    if (h) {
+      if (h.t !== 0) {
+        const num = document.createElementNS(NS, "text");
+        num.setAttribute("x", cx);
+        num.setAttribute("y", cy - HEX_SIZE / 3);
+        num.setAttribute("text-anchor", "middle");
+        num.setAttribute("font-size", "9");
+        num.setAttribute("fill", "rgba(255,255,255,.75)");
+        num.style.pointerEvents = "none";
+        num.textContent = h.t;
+        svg.appendChild(num);
+      }
+      let sym = "";
+      if (h.encNum === 8) sym = "✦";
+      else if (h.encNum === 9) sym = "✿";
+      else if (h.encNum >= 10) sym = "⌂";
+      if (sym) {
+        const t2 = document.createElementNS(NS, "text");
+        t2.setAttribute("x", cx);
+        t2.setAttribute("y", cy + HEX_SIZE / 2.5);
+        t2.setAttribute("text-anchor", "middle");
+        t2.setAttribute("font-size", "13");
+        t2.setAttribute("fill", "#e8dcc0");
+        t2.style.pointerEvents = "none";
+        t2.textContent = sym;
+        svg.appendChild(t2);
+      }
+    }
+  }
+  return svg;
+}
+
+function mapSection() {
+  const s = document.createElement("div");
+  s.className = "section";
+  const h = document.createElement("h2");
+  h.textContent = "Carte hexagonale";
+  s.appendChild(h);
+  const head = document.createElement("div");
+  head.className = "band-head";
+  const reset = document.createElement("button");
+  reset.textContent = "↺ Nouvelle carte";
+  reset.addEventListener("click", () => {
+    if (!window.confirm("Effacer la carte et recommencer l'exploration ?")) return;
+    map = { hexes: { "0,0": { t: 0 } }, pos: "0,0" };
+    saveMap();
+    render();
+  });
+  head.appendChild(reset);
+  const pos = document.createElement("span");
+  pos.className = "gold";
+  pos.textContent = "Position : " + map.pos;
+  mapPosLabel = pos;
+  head.appendChild(pos);
+  s.appendChild(head);
+  const wrap = document.createElement("div");
+  wrap.className = "map-wrap";
+  mapSvgBox = wrap;
+  wrap.appendChild(renderMapSvg());
+  s.appendChild(wrap);
+  const legend = document.createElement("div");
+  legend.className = "legend";
+  const items = [[0, "Cité de départ"], [1, "Grand lac (infranchissable)"], [2, "Forêt calme"], [3, "Clairière"], [4, "Marais"], [5, "Collines"], [6, "Forêt"]];
+  for (const it of items) {
+    const chip = document.createElement("span");
+    chip.className = "chip";
+    const sw = document.createElement("span");
+    sw.className = "sw";
+    sw.style.background = TERRAIN_COLORS[it[0]];
+    chip.appendChild(sw);
+    chip.appendChild(document.createTextNode(it[1]));
+    legend.appendChild(chip);
+  }
+  const hint = document.createElement("span");
+  hint.textContent = "· ✦ portail · ✿ cercle de fées · ⌂ entrée de donjon · cliquez un hex voisin (contour pointillé) pour explorer ou revenir";
+  legend.appendChild(hint);
+  s.appendChild(legend);
   return s;
 }
 
@@ -587,26 +890,27 @@ function rollDiceSubstitutions(text) {
   });
 }
 
-function resolveEntry(name, depth) {
+function resolveEntry(name, depth, visitedHex) {
   if (depth > 3) return { dice: "", text: "…", subs: [] };
   let entries = tables[name];
   if (!entries || !entries.length) return { dice: "", text: "—", subs: [] };
 
   const isHexEnc = name === "Rencontre d'hexploration (d12)";
-  if (isHexEnc && !document.getElementById("newHex").checked) {
-    entries = entries.slice(0, 6);
+  if (isHexEnc) {
+    const newHex = visitedHex === undefined ? document.getElementById("newHex").checked : !visitedHex;
+    if (!newHex) entries = entries.slice(0, 6);
   }
   const r = die(entries.length);
   const dice = "d" + entries.length + " → " + r;
   let raw = entries[r - 1];
 
   const subs = [];
-  if (raw === "Jet double") {
+  if (raw.startsWith("Jet double")) {
     for (let i = 0; i < 2; i++) {
       const sub = resolveEntry(name, depth + 1);
       subs.push({ name: name + " (relance)", ...sub });
     }
-    return { dice, text: "Jet double → voir relances", subs };
+    return { dice, text: raw, subs };
   }
   if (raw.startsWith("Relance ×3")) {
     for (let i = 0; i < 3; i++) {
@@ -615,7 +919,6 @@ function resolveEntry(name, depth) {
     }
     return { dice, text: raw, subs };
   }
-
   let text = rollDiceSubstitutions(raw);
 
   const selfTrig = name.replace(/ \(d\d+\)$/, "");
@@ -674,6 +977,7 @@ function render() {
     const h = document.createElement("h2"); h.textContent = sec.title;
     s.appendChild(h);
     const cards = document.createElement("div"); cards.className = "cards";
+    if (sec.title.indexOf("Delving") === 0) cards.appendChild(newRoomCard());
     for (const name of sec.tables) {
       const entries = tables[name] || [];
       const card = document.createElement("div"); card.className = "card";
@@ -697,6 +1001,7 @@ function render() {
     }
     s.appendChild(cards);
     root.appendChild(s);
+    if (sec.title.indexOf("Hexploration") === 0) root.appendChild(mapSection());
   }
   const castle = document.createElement("div");
   castle.className = "section";
